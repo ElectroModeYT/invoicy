@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Invoicy — Invoice & Receipt Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #e0ddd6;
+    --muted: #a09d96;
+    --text: #1a1916;
+    --accent: #1a1916;
+    --tag-bg: #eeece8;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --radius: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04);
+  }
+
+  body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    height: 52px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-family: var(--mono);
+    font-weight: 500;
+    font-size: 15px;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+  .logo span { color: var(--muted); font-weight: 300; }
+  .doc-type-toggle {
+    display: flex;
+    gap: 2px;
+    background: var(--tag-bg);
+    padding: 3px;
+    border-radius: 6px;
+  }
+  .doc-type-toggle button {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 5px 14px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .doc-type-toggle button.active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+  }
+  .header-actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    font-family: var(--sans);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 16px;
+    border-radius: var(--radius);
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: var(--tag-bg); color: var(--text); }
+  .btn-primary {
+    background: var(--text);
+    color: #fff;
+  }
+  .btn-primary:hover { opacity: 0.85; }
+
+  /* ── LAYOUT ── */
+  .app {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    min-height: calc(100vh - 52px);
+  }
+
+  /* ── EDITOR PANEL ── */
+  .editor {
+    padding: 32px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    max-height: calc(100vh - 52px);
+  }
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .field-group { margin-bottom: 28px; }
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .field-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+  .field label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-family: var(--mono);
+  }
+  .field input, .field textarea, .field select {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 11px;
+    outline: none;
+    transition: border 0.15s;
+    width: 100%;
+    resize: none;
+  }
+  .field input:focus, .field textarea:focus, .field select:focus {
+    border-color: #aaa8a2;
+  }
+  .field input::placeholder, .field textarea::placeholder { color: #ccc9c3; }
+
+  /* ── DIVIDER ── */
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 24px 0;
+  }
+
+  /* ── ITEMS TABLE ── */
+  .items-header {
+    display: grid;
+    grid-template-columns: 1fr 80px 90px 90px 28px;
+    gap: 8px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 8px;
+  }
+  .items-header span {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .items-header span:nth-child(2),
+  .items-header span:nth-child(3),
+  .items-header span:nth-child(4) { text-align: right; }
+
+  .item-row {
+    display: grid;
+    grid-template-columns: 1fr 80px 90px 90px 28px;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+  .item-row input {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    outline: none;
+    width: 100%;
+    transition: border 0.15s;
+  }
+  .item-row input:focus { border-color: #aaa8a2; }
+  .item-row input.right { text-align: right; }
+  .item-total {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    text-align: right;
+    padding-right: 2px;
+  }
+  .remove-btn {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .remove-btn:hover { background: #fef2f2; border-color: #fca5a5; color: #dc2626; }
+
+  .add-item-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: none;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.15s;
+    margin-top: 6px;
+  }
+  .add-item-btn:hover { border-color: #aaa8a2; color: var(--text); background: var(--tag-bg); }
+
+  /* ── TOTALS ── */
+  .totals-block {
+    background: var(--tag-bg);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-top: 20px;
+  }
+  .total-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 13px;
+  }
+  .total-row .label { color: var(--muted); }
+  .total-row .value { font-family: var(--mono); font-size: 13px; }
+  .total-row.grand { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 12px; }
+  .total-row.grand .label { font-weight: 500; color: var(--text); font-size: 14px; }
+  .total-row.grand .value { font-size: 16px; font-weight: 500; color: var(--text); }
+  .tax-row-inline { display: flex; gap: 6px; align-items: center; }
+  .tax-input {
+    font-family: var(--mono) !important;
+    font-size: 12px !important;
+    width: 52px !important;
+    padding: 3px 7px !important;
+    border-radius: 4px !important;
+    text-align: right;
+  }
+
+  /* ── PREVIEW PANEL ── */
+  .preview {
+    background: var(--bg);
+    padding: 32px;
+    overflow-y: auto;
+    max-height: calc(100vh - 52px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .preview-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+    align-self: flex-start;
+  }
+
+  /* ── DOCUMENT ── */
+  .document {
+    background: #fff;
+    width: 100%;
+    max-width: 540px;
+    border-radius: 10px;
+    box-shadow: var(--shadow), 0 0 0 1px var(--border);
+    padding: 44px 48px;
+    font-family: var(--sans);
+  }
+  .doc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 40px;
+  }
+  .doc-brand-name {
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    line-height: 1.2;
+  }
+  .doc-brand-detail {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+    line-height: 1.6;
+    white-space: pre-line;
+  }
+  .doc-type-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-align: right;
+  }
+  .doc-number {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 300;
+    color: var(--text);
+    margin-top: 3px;
+    letter-spacing: -0.02em;
+  }
+  .doc-meta {
+    display: flex;
+    gap: 28px;
+    margin-bottom: 32px;
+    padding-bottom: 24px;
+    border-bottom: 1px solid var(--border);
+  }
+  .doc-meta-group { display: flex; flex-direction: column; gap: 2px; }
+  .doc-meta-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-family: var(--mono); }
+  .doc-meta-value { font-size: 13px; color: var(--text); }
+
+  .doc-bill-to {
+    margin-bottom: 28px;
+  }
+  .doc-bill-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-family: var(--mono); margin-bottom: 6px; }
+  .doc-bill-name { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 2px; }
+  .doc-bill-detail { font-size: 12px; color: var(--muted); line-height: 1.6; white-space: pre-line; }
+
+  /* doc items */
+  .doc-items { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+  .doc-items thead tr { border-bottom: 1px solid var(--border); }
+  .doc-items th {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 400;
+    padding: 0 0 10px;
+    text-align: left;
+  }
+  .doc-items th:not(:first-child) { text-align: right; }
+  .doc-items td {
+    padding: 10px 0;
+    font-size: 13px;
+    color: var(--text);
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .doc-items td:not(:first-child) { text-align: right; font-family: var(--mono); font-size: 12px; }
+  .doc-items td.desc { color: var(--muted); font-size: 11px; margin-top: 2px; }
+  .doc-items tbody tr:last-child td { border-bottom: none; }
+
+  /* doc totals */
+  .doc-totals { margin-left: auto; width: 220px; }
+  .doc-total-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .doc-total-row .v { font-family: var(--mono); }
+  .doc-total-row.grand {
+    border-top: 1.5px solid var(--text);
+    margin-top: 8px;
+    padding-top: 10px;
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--text);
+  }
+  .doc-total-row.grand .v { font-size: 15px; }
+
+  .doc-notes {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+  .doc-notes-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+
+  .doc-footer {
+    margin-top: 36px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+  .doc-status-badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    border-radius: 4px;
+    background: var(--tag-bg);
+    color: var(--muted);
+  }
+  .doc-status-badge.paid {
+    background: #f0fdf4;
+    color: #16a34a;
+  }
+  .doc-generated {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: #d4d1ca;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── PRINT / DOWNLOAD ── */
+  @media print {
+    header, .editor, .preview-label, .doc-generated { display: none !important; }
+    body { background: white; }
+    .app { display: block; }
+    .preview {
+      padding: 0; max-height: none;
+      display: flex; justify-content: center; align-items: flex-start;
+    }
+    .document { box-shadow: none; border-radius: 0; border: none; }
+  }
+
+  /* ── CURRENCY SELECT ── */
+  select { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a09d96' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px !important; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .editor { border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+    .preview { max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">invoicy<span>.app</span></div>
+  <div class="doc-type-toggle">
+    <button class="active" onclick="setDocType('invoice')">Invoice</button>
+    <button onclick="setDocType('receipt')">Receipt</button>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" onclick="clearAll()">Clear</button>
+    <button class="btn btn-primary" onclick="downloadPDF()">↓ Download PDF</button>
+  </div>
+</header>
+
+<div class="app">
+  <!-- ── EDITOR ── -->
+  <div class="editor">
+
+    <!-- FROM -->
+    <div class="field-group">
+      <div class="section-label">From</div>
+      <div class="field">
+        <label>Business / Your Name</label>
+        <input type="text" id="fromName" placeholder="Acme Studio" oninput="render()" />
+      </div>
+      <div class="field">
+        <label>Address / Details</label>
+        <textarea id="fromDetails" rows="3" placeholder="123 Main St&#10;New York, NY 10001&#10;hello@acme.co" oninput="render()"></textarea>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- TO -->
+    <div class="field-group">
+      <div class="section-label">Bill To</div>
+      <div class="field">
+        <label>Client Name</label>
+        <input type="text" id="toName" placeholder="Client Co." oninput="render()" />
+      </div>
+      <div class="field">
+        <label>Address / Details</label>
+        <textarea id="toDetails" rows="3" placeholder="456 Client Ave&#10;San Francisco, CA&#10;billing@client.co" oninput="render()"></textarea>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- META -->
+    <div class="field-group">
+      <div class="section-label">Details</div>
+      <div class="field-row">
+        <div class="field">
+          <label id="numLabel">Invoice #</label>
+          <input type="text" id="docNumber" placeholder="INV-0001" oninput="render()" />
+        </div>
+        <div class="field">
+          <label>Currency</label>
+          <select id="currency" onchange="render()">
+            <option value="$">USD ($)</option>
+            <option value="€">EUR (€)</option>
+            <option value="£">GBP (£)</option>
+            <option value="¥">JPY (¥)</option>
+            <option value="C$">CAD (C$)</option>
+            <option value="A$">AUD (A$)</option>
+            <option value="₹">INR (₹)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label id="dateLabel">Issue Date</label>
+          <input type="date" id="issueDate" oninput="render()" />
+        </div>
+        <div class="field" id="dueDateField">
+          <label>Due Date</label>
+          <input type="date" id="dueDate" oninput="render()" />
+        </div>
+      </div>
+      <div class="field" id="statusField">
+        <label>Status</label>
+        <select id="status" onchange="render()">
+          <option value="unpaid">Unpaid</option>
+          <option value="paid">Paid</option>
+          <option value="pending">Pending</option>
+          <option value="overdue">Overdue</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- ITEMS -->
+    <div class="field-group">
+      <div class="section-label">Line Items</div>
+      <div class="items-header">
+        <span>Description</span>
+        <span style="text-align:right">Qty</span>
+        <span style="text-align:right">Rate</span>
+        <span style="text-align:right">Amount</span>
+        <span></span>
+      </div>
+      <div id="itemsList"></div>
+      <button class="add-item-btn" onclick="addItem()">+ Add line item</button>
+
+      <div class="totals-block" style="margin-top:16px;">
+        <div class="total-row">
+          <span class="label">Subtotal</span>
+          <span class="value" id="subtotalVal">—</span>
+        </div>
+        <div class="total-row">
+          <span class="label">
+            <span class="tax-row-inline">
+              Tax
+              <input type="number" class="field input tax-input" id="taxRate" value="0" min="0" max="100" step="0.5" oninput="render()" style="font-family:var(--mono);font-size:12px;width:52px;padding:3px 7px;border-radius:4px;border:1px solid var(--border);outline:none;text-align:right;background:var(--surface);" />
+              <span style="font-family:var(--mono);font-size:12px;color:var(--muted);">%</span>
+            </span>
+          </span>
+          <span class="value" id="taxVal">—</span>
+        </div>
+        <div class="total-row grand">
+          <span class="label">Total</span>
+          <span class="value" id="totalVal">—</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- NOTES -->
+    <div class="field-group">
+      <div class="section-label">Notes</div>
+      <div class="field">
+        <label>Additional Notes / Payment Instructions</label>
+        <textarea id="notes" rows="3" placeholder="Payment due within 30 days. Thank you for your business!" oninput="render()"></textarea>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── PREVIEW ── -->
+  <div class="preview">
+    <div class="preview-label">Preview</div>
+    <div class="document" id="doc">
+      <!-- rendered by JS -->
+    </div>
+  </div>
+</div>
+
+<script>
+let docType = 'invoice';
+let items = [
+  { desc: '', qty: 1, rate: '' }
+];
+
+function setDocType(t) {
+  docType = t;
+  document.querySelectorAll('.doc-type-toggle button').forEach((b,i) => {
+    b.classList.toggle('active', (i===0&&t==='invoice')||(i===1&&t==='receipt'));
+  });
+  // update labels
+  document.getElementById('numLabel').textContent = t === 'invoice' ? 'Invoice #' : 'Receipt #';
+  document.getElementById('dateLabel').textContent = t === 'invoice' ? 'Issue Date' : 'Date';
+  const due = document.getElementById('dueDateField');
+  const status = document.getElementById('statusField');
+  due.style.display = t === 'receipt' ? 'none' : '';
+  status.style.display = t === 'receipt' ? 'none' : '';
+  // update number placeholder
+  document.getElementById('docNumber').placeholder = t === 'invoice' ? 'INV-0001' : 'REC-0001';
+  render();
+}
+
+function addItem() {
+  items.push({ desc: '', qty: 1, rate: '' });
+  renderItems();
+  render();
+}
+
+function removeItem(i) {
+  if (items.length === 1) { items[0] = {desc:'',qty:1,rate:''}; }
+  else items.splice(i, 1);
+  renderItems();
+  render();
+}
+
+function renderItems() {
+  const list = document.getElementById('itemsList');
+  list.innerHTML = items.map((item, i) => `
+    <div class="item-row">
+      <input type="text" value="${esc(item.desc)}" placeholder="Item description" oninput="items[${i}].desc=this.value;render()" />
+      <input type="number" class="right" value="${item.qty}" min="0" step="any" oninput="items[${i}].qty=parseFloat(this.value)||0;render()" />
+      <input type="number" class="right" value="${item.rate}" placeholder="0.00" min="0" step="any" oninput="items[${i}].rate=parseFloat(this.value)||0;render()" />
+      <div class="item-total">${getSymbol()}${((item.qty||0)*(item.rate||0)).toFixed(2)}</div>
+      <button class="remove-btn" onclick="removeItem(${i})">×</button>
+    </div>
+  `).join('');
+}
+
+function getSymbol() {
+  const sel = document.getElementById('currency');
+  return sel ? sel.value : '$';
+}
+
+function fmt(n) {
+  return getSymbol() + n.toFixed(2);
+}
+
+function calcTotals() {
+  const subtotal = items.reduce((s, it) => s + (it.qty||0)*(it.rate||0), 0);
+  const taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
+  const tax = subtotal * taxRate / 100;
+  const total = subtotal + tax;
+  return { subtotal, tax, taxRate, total };
+}
+
+function updateTotalsUI() {
+  const { subtotal, tax, taxRate, total } = calcTotals();
+  document.getElementById('subtotalVal').textContent = fmt(subtotal);
+  document.getElementById('taxVal').textContent = taxRate > 0 ? fmt(tax) : '—';
+  document.getElementById('totalVal').textContent = fmt(total);
+}
+
+function esc(s) {
+  return (s||'').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function nl2br(s) {
+  return (s||'').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function getVal(id) { return document.getElementById(id)?.value || ''; }
+
+function render() {
+  renderItems();
+  updateTotalsUI();
+
+  const { subtotal, tax, taxRate, total } = calcTotals();
+  const sym = getSymbol();
+  const docNum = getVal('docNumber') || (docType==='invoice'?'INV-0001':'REC-0001');
+  const issueDate = getVal('issueDate') || formatDate(new Date());
+  const dueDate = getVal('dueDate');
+  const status = getVal('status');
+  const fromName = getVal('fromName') || 'Your Business';
+  const fromDetails = getVal('fromDetails');
+  const toName = getVal('toName') || 'Client Name';
+  const toDetails = getVal('toDetails');
+  const notes = getVal('notes');
+
+  const statusColors = { paid:'paid', unpaid:'', pending:'', overdue:'' };
+
+  const itemRows = items.map(it => {
+    const amt = (it.qty||0)*(it.rate||0);
+    return `
+      <tr>
+        <td>${nl2br(it.desc) || '<span style="color:#ccc">—</span>'}</td>
+        <td>${it.qty||0}</td>
+        <td>${sym}${parseFloat(it.rate||0).toFixed(2)}</td>
+        <td>${sym}${amt.toFixed(2)}</td>
+      </tr>`;
+  }).join('');
+
+  document.getElementById('doc').innerHTML = `
+    <div class="doc-header">
+      <div>
+        <div class="doc-brand-name">${nl2br(fromName)}</div>
+        ${fromDetails ? `<div class="doc-brand-detail">${nl2br(fromDetails)}</div>` : ''}
+      </div>
+      <div style="text-align:right">
+        <div class="doc-type-badge">${docType === 'invoice' ? 'Invoice' : 'Receipt'}</div>
+        <div class="doc-number">${esc(docNum)}</div>
+      </div>
+    </div>
+
+    <div class="doc-meta">
+      <div class="doc-meta-group">
+        <span class="doc-meta-label">${docType==='invoice'?'Issue Date':'Date'}</span>
+        <span class="doc-meta-value">${formatDate(issueDate)}</span>
+      </div>
+      ${docType==='invoice' && dueDate ? `
+      <div class="doc-meta-group">
+        <span class="doc-meta-label">Due Date</span>
+        <span class="doc-meta-value">${formatDate(dueDate)}</span>
+      </div>` : ''}
+      ${docType==='invoice' ? `
+      <div class="doc-meta-group">
+        <span class="doc-meta-label">Status</span>
+        <span class="doc-meta-value" style="text-transform:capitalize">${status}</span>
+      </div>` : ''}
+    </div>
+
+    <div class="doc-bill-to">
+      <div class="doc-bill-label">Bill To</div>
+      <div class="doc-bill-name">${nl2br(toName)}</div>
+      ${toDetails ? `<div class="doc-bill-detail">${nl2br(toDetails)}</div>` : ''}
+    </div>
+
+    <table class="doc-items">
+      <thead>
+        <tr>
+          <th>Description</th>
+          <th>Qty</th>
+          <th>Rate</th>
+          <th>Amount</th>
+        </tr>
+      </thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+
+    <div class="doc-totals">
+      <div class="doc-total-row"><span>Subtotal</span><span class="v">${sym}${subtotal.toFixed(2)}</span></div>
+      ${taxRate > 0 ? `<div class="doc-total-row"><span>Tax (${taxRate}%)</span><span class="v">${sym}${tax.toFixed(2)}</span></div>` : ''}
+      <div class="doc-total-row grand"><span>Total</span><span class="v">${sym}${total.toFixed(2)}</span></div>
+    </div>
+
+    ${notes ? `
+    <div class="doc-notes">
+      <div class="doc-notes-label">Notes</div>
+      ${nl2br(notes)}
+    </div>` : ''}
+
+    <div class="doc-footer">
+      <span class="doc-status-badge ${statusColors[status]||''}">${docType==='receipt'?'Paid':status}</span>
+      <span class="doc-generated">invoicy.app</span>
+    </div>
+  `;
+}
+
+function formatDate(d) {
+  if (!d) return '—';
+  try {
+    const date = typeof d === 'string' ? new Date(d + (d.length===10?'T12:00:00':'')) : d;
+    return date.toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+  } catch(e) { return d; }
+}
+
+function clearAll() {
+  ['fromName','fromDetails','toName','toDetails','docNumber','notes'].forEach(id=>{
+    const el=document.getElementById(id); if(el) el.value='';
+  });
+  items = [{ desc:'',qty:1,rate:'' }];
+  document.getElementById('taxRate').value = 0;
+  document.getElementById('issueDate').value = '';
+  document.getElementById('dueDate').value = '';
+  document.getElementById('status').value = 'unpaid';
+  render();
+}
+
+async function downloadPDF() {
+  const docName = (document.getElementById('docNumber').value || (docType==='invoice'?'invoice':'receipt')) + '.pdf';
+  // Use print dialog for PDF
+  const style = document.createElement('style');
+  style.id = 'print-override';
+  style.textContent = `
+    @media print {
+      header, .editor, .preview-label, .doc-generated { display: none !important; }
+      body { background: white !important; }
+      .app { display: block !important; }
+      .preview { padding: 0 !important; max-height: none !important; background: white !important; display: flex !important; justify-content: center !important; }
+      .document { box-shadow: none !important; border: none !important; border-radius: 0 !important; }
+    }
+  `;
+  document.head.appendChild(style);
+  window.print();
+  setTimeout(()=>{ const s=document.getElementById('print-override'); if(s) s.remove(); }, 500);
+}
+
+// Init
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('issueDate').value = today;
+// Set due date 30 days out
+const due = new Date(); due.setDate(due.getDate()+30);
+document.getElementById('dueDate').value = due.toISOString().split('T')[0];
+
+render();
+</script>
+</body>
+</html>
